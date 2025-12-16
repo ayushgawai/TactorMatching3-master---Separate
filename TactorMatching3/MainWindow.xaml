@@ -45,7 +45,7 @@
 
 		<!-- Footer hint -->
 		<TextBlock Grid.Row="2" Opacity="0.7">
-			Keys: Arrow or W/A/S/D to spawn (1=far,2=mid,3=near). Hold Shift + Direction for continuous. Press Numpad '+' as soon as you hear a frame to record reaction time. Space to pause/reset. ESC to stop
+			Keys: Q/W/O/P (Seatback) or A/S/K/L (Wrist). Q/W/A/S=Simultaneous, O/P/K/L=Sequential. Press 1/2/3 for far/mid/near. Hold Shift for continuous. Press Numpad '+' to record reaction time. Space to pause/reset. ESC to stop
 		</TextBlock>
 	</Grid>
 

@@ -28,7 +28,7 @@ namespace TactorMatching3
         // Scenario/RT state
         private string _currentDirection = "seatback-left";
         private string _currentLevel = "far"; // far | mid | near
-        private string _currentMode = "simultaneous"; // sequential | simultaneous
+        private string _currentMode = "simultaneous"; // simultaneous (default) | sequential
         private string _expectedResponseKey = "Add"; // Numpad '+' by default
         private readonly Stopwatch _sw = new Stopwatch(); // ← 不用 target-typed new()
         private bool _awaitingResponse = false;
@@ -139,13 +139,24 @@ namespace TactorMatching3
 
             bool shiftHeld = (Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift;
 
-            // Direction trigger: Seatback and Wrist patterns
-            // Left/Right arrows: Seatback left/right
-            // A/D keys: Wrist left/right
-            if (e.Key == Key.W) { if (shiftHeld) { _ = SpawnContinuousAsync("seatback-right", _currentLevel, _currentMode); } else { RegisterPress("seatback-right"); } return; }
-            if (e.Key == Key.Q) { if (shiftHeld) { _ = SpawnContinuousAsync("seatback-left", _currentLevel, _currentMode); } else { RegisterPress("seatback-left"); } return; }
-            if (e.Key == Key.S) { if (shiftHeld) { _ = SpawnContinuousAsync("wrist-right", _currentLevel, _currentMode); } else { RegisterPress("wrist-right"); } return; }
-            if (e.Key == Key.A) { if (shiftHeld) { _ = SpawnContinuousAsync("wrist-left", _currentLevel, _currentMode); } else { RegisterPress("wrist-left"); } return; }
+            // Key mappings per image:
+            // Q: Seatback Left (Static/Simultaneous)
+            // W: Seatback Right (Static/Simultaneous)
+            // O: Seatback Left (Dynamic/Sequential)
+            // P: Seatback Right (Dynamic/Sequential)
+            // A: Wrist Left (Static/Simultaneous)
+            // S: Wrist Right (Static/Simultaneous)
+            // K: Wrist Left (Dynamic/Sequential)
+            // L: Wrist Right (Dynamic/Sequential)
+            
+            if (e.Key == Key.Q) { if (shiftHeld) { _ = SpawnContinuousAsync("seatback-left", _currentLevel, "simultaneous"); } else { RegisterPress("seatback-left", "simultaneous"); } return; }
+            if (e.Key == Key.W) { if (shiftHeld) { _ = SpawnContinuousAsync("seatback-right", _currentLevel, "simultaneous"); } else { RegisterPress("seatback-right", "simultaneous"); } return; }
+            if (e.Key == Key.O) { if (shiftHeld) { _ = SpawnContinuousAsync("seatback-left", _currentLevel, "sequential"); } else { RegisterPress("seatback-left", "sequential"); } return; }
+            if (e.Key == Key.P) { if (shiftHeld) { _ = SpawnContinuousAsync("seatback-right", _currentLevel, "sequential"); } else { RegisterPress("seatback-right", "sequential"); } return; }
+            if (e.Key == Key.A) { if (shiftHeld) { _ = SpawnContinuousAsync("wrist-left", _currentLevel, "simultaneous"); } else { RegisterPress("wrist-left", "simultaneous"); } return; }
+            if (e.Key == Key.S) { if (shiftHeld) { _ = SpawnContinuousAsync("wrist-right", _currentLevel, "simultaneous"); } else { RegisterPress("wrist-right", "simultaneous"); } return; }
+            if (e.Key == Key.K) { if (shiftHeld) { _ = SpawnContinuousAsync("wrist-left", _currentLevel, "sequential"); } else { RegisterPress("wrist-left", "sequential"); } return; }
+            if (e.Key == Key.L) { if (shiftHeld) { _ = SpawnContinuousAsync("wrist-right", _currentLevel, "sequential"); } else { RegisterPress("wrist-right", "sequential"); } return; }
 
             // Respond (measure RT)
             if (_awaitingResponse)
@@ -173,7 +184,7 @@ namespace TactorMatching3
             }
         }
 
-        private async Task SpawnAsync(string direction, string level, string mode = "sequential")
+        private async Task SpawnAsync(string direction, string level, string mode = "simultaneous")
         {
             // Cancel any running pattern
             _cts?.Cancel();
@@ -212,7 +223,7 @@ namespace TactorMatching3
             catch (TaskCanceledException) { /* stopped */ }
         }
 
-        private async Task SpawnContinuousAsync(string direction, string level, string mode = "sequential")
+        private async Task SpawnContinuousAsync(string direction, string level, string mode = "simultaneous")
         {
             _cts?.Cancel();
             _backend.StopAll();
@@ -252,13 +263,14 @@ namespace TactorMatching3
             catch (TaskCanceledException) { }
         }
 
-        private void RegisterPress(string direction)
+        private void RegisterPress(string direction, string mode = "simultaneous")
         {
-            if (_pendingDirection != direction)
+            if (_pendingDirection != direction || _currentMode != mode)
             {
                 _pendingCts?.Cancel();
                 _pendingDirection = direction;
                 _pendingPressCount = 0;
+                _currentMode = mode;
             }
 
             _pendingPressCount = Math.Min(3, _pendingPressCount + 1);
@@ -271,7 +283,7 @@ namespace TactorMatching3
                 {
                     await Task.Delay(350, token);
                     var level = _pendingPressCount == 1 ? "far" : (_pendingPressCount == 2 ? "mid" : "near");
-                    await Dispatcher.InvokeAsync(async () => await SpawnAsync(direction, level, _currentMode));
+                    await Dispatcher.InvokeAsync(async () => await SpawnAsync(direction, level, mode));
                 }
                 catch (TaskCanceledException) { }
             });
@@ -287,7 +299,7 @@ namespace TactorMatching3
             }
         }
 
-        private int[][] BuildFrames(string direction, string mode = "sequential")
+        private int[][] BuildFrames(string direction, string mode = "simultaneous")
         {
             int Id(string name) => Array.IndexOf(_namesOrder, name);
             

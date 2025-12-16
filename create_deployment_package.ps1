@@ -92,36 +92,23 @@ if (Test-Path $configPath) {
     }
 }
 
-# Copy demo files
-Write-Host "Copying demo files..." -ForegroundColor Green
+# Copy demo files and documentation
+Write-Host "Copying demo files and documentation..." -ForegroundColor Green
 $demoFiles = @(
-    "tactor_demo.py",
-    "DEPLOYMENT_README.txt",
-    "test_all_patterns.bat"
+    "test_tactor_commands.py",
+    "USER_GUIDE.md"
 )
 
 foreach ($file in $demoFiles) {
-    if (Test-Path $file) {
-        Copy-Item $file -Destination $deployFolder
+    $sourcePath = Join-Path $sourceFolder $file
+    if (Test-Path $sourcePath) {
+        Copy-Item $sourcePath -Destination $deployFolder
         Write-Host "  [OK] $file" -ForegroundColor Gray
     } else {
         Write-Host "  [MISSING] $file" -ForegroundColor Yellow
     }
 }
 
-# Copy documentation (optional)
-Write-Host "Copying documentation (optional)..." -ForegroundColor Green
-$docFiles = @(
-    "DEPLOYMENT_GUIDE.md",
-    "BUILD_RELEASE.md"
-)
-
-foreach ($file in $docFiles) {
-    if (Test-Path $file) {
-        Copy-Item $file -Destination $deployFolder
-        Write-Host "  [OK] $file" -ForegroundColor Gray
-    }
-}
 
 # Count files
 $fileCount = (Get-ChildItem $deployFolder).Count
@@ -140,7 +127,8 @@ Write-Host "Verification:" -ForegroundColor Cyan
 $requiredFiles = @(
     "TactorMatching3.exe",
     "haptics.config.json",
-    "tactor_demo.py"
+    "test_tactor_commands.py",
+    "USER_GUIDE.md"
 )
 
 $allPresent = $true
@@ -162,7 +150,7 @@ if ($allPresent) {
     Write-Host "Next steps:" -ForegroundColor Cyan
     Write-Host "  1. Test the package:" -ForegroundColor White
     Write-Host "     cd $deployFolder" -ForegroundColor Gray
-    Write-Host "     python tactor_demo.py" -ForegroundColor Gray
+    Write-Host "     python test_tactor_commands.py" -ForegroundColor Gray
     Write-Host ""
     Write-Host "  2. If tests pass, create a ZIP file" -ForegroundColor White
     Write-Host ""

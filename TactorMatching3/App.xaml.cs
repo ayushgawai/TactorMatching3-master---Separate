@@ -60,7 +60,7 @@ namespace TactorMatching3
                 
                 string direction = parsedArgs["direction"];
                 string level = parsedArgs.ContainsKey("level") ? parsedArgs["level"] : "far"; // Default: far
-                string mode = parsedArgs.ContainsKey("mode") ? parsedArgs["mode"] : "sequential"; // Default: sequential
+                string mode = parsedArgs.ContainsKey("mode") ? parsedArgs["mode"] : "simultaneous"; // Default: simultaneous
                 int frequencyHz = parsedArgs.ContainsKey("frequency") ? int.Parse(parsedArgs["frequency"]) : 250; // Default: 250Hz
                 bool customTiming = parsedArgs.ContainsKey("urgency-timing") ? false : true; // Default: custom-timing (107.5ms), unless urgency-timing specified
                 int duration = parsedArgs.ContainsKey("duration") ? int.Parse(parsedArgs["duration"]) : 0;
@@ -121,8 +121,8 @@ namespace TactorMatching3
             Console.WriteLine("  --level       Urgency level (default: far)");
             Console.WriteLine("                Values: far, mid, near");
             Console.WriteLine();
-            Console.WriteLine("  --mode        Pattern mode (default: sequential)");
-            Console.WriteLine("                Values: sequential, simultaneous");
+            Console.WriteLine("  --mode        Pattern mode (default: simultaneous)");
+            Console.WriteLine("                Values: simultaneous, sequential");
             Console.WriteLine();
             Console.WriteLine("  --frequency   Frequency in Hz (default: 250)");
             Console.WriteLine("                Example: 250 for 250Hz");

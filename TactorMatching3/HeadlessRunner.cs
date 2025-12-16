@@ -27,7 +27,7 @@ namespace TactorMatching3
         /// <param name="frequencyHz">Frequency in Hz (default: 250)</param>
         /// <param name="customTiming">Use custom 107.5ms ON/OFF timing (default: true, set false for urgency timing)</param>
         /// <returns>Exit code: 0 = success, 1 = error</returns>
-        public async Task<int> RunAsync(string direction, string level = "far", int durationMs = 0, string mode = "sequential", int frequencyHz = 250, bool customTiming = true)
+        public async Task<int> RunAsync(string direction, string level = "far", int durationMs = 0, string mode = "simultaneous", int frequencyHz = 250, bool customTiming = true)
         {
             try
             {
@@ -183,7 +183,7 @@ namespace TactorMatching3
             };
         }
         
-        private int[][] BuildFrames(string direction, string mode)
+        private int[][] BuildFrames(string direction, string mode = "simultaneous")
         {
             // Name → index mapping: Seatback (A1-A2, B1-B2, C1-C2) + Wrist (D1-D2, E1-E2, F1-F2)
             string[] namesOrder = new[]
