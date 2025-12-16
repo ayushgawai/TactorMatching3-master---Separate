@@ -20,30 +20,50 @@ namespace TactorMatching3
         /// <summary>
         /// Execute a tactor pattern based on command-line arguments.
         /// </summary>
-        /// <param name="direction">Direction: left, right, front, rear</param>
-        /// <param name="level">Urgency level: far, mid, near</param>
+        /// <param name="direction">Direction: seatback-left, seatback-right, wrist-left, wrist-right</param>
+        /// <param name="level">Urgency level: far (default), mid, near</param>
         /// <param name="durationMs">Optional: duration to play pattern in milliseconds (default: play once)</param>
+        /// <param name="mode">Mode: sequential (default) or simultaneous</param>
+        /// <param name="frequencyHz">Frequency in Hz (default: 250)</param>
+        /// <param name="customTiming">Use custom 107.5ms ON/OFF timing (default: true, set false for urgency timing)</param>
         /// <returns>Exit code: 0 = success, 1 = error</returns>
-        public async Task<int> RunAsync(string direction, string level, int durationMs = 0)
+        public async Task<int> RunAsync(string direction, string level = "far", int durationMs = 0, string mode = "sequential", int frequencyHz = 250, bool customTiming = true)
         {
             try
             {
                 Console.WriteLine($"[TactorMatching3] Initializing...");
                 Console.WriteLine($"  Direction: {direction}");
                 Console.WriteLine($"  Level: {level}");
+                Console.WriteLine($"  Mode: {mode}");
+                if (frequencyHz > 0)
+                    Console.WriteLine($"  Frequency: {frequencyHz}Hz");
+                if (customTiming)
+                    Console.WriteLine($"  Timing: 107.5ms ON/OFF (custom)");
+                else
+                    Console.WriteLine($"  Timing: Urgency-based");
                 if (durationMs > 0)
                     Console.WriteLine($"  Duration: {durationMs}ms");
                 
                 // Validate parameters
                 if (!IsValidDirection(direction))
                 {
-                    Console.WriteLine($"ERROR: Invalid direction '{direction}'. Must be: left, right, front, or rear");
+                    Console.WriteLine($"ERROR: Invalid direction '{direction}'. Must be: seatback-left, seatback-right, wrist-left, or wrist-right");
                     return 1;
                 }
+                
+                // Level is optional, default to "far" if not provided
+                if (string.IsNullOrEmpty(level))
+                    level = "far";
                 
                 if (!IsValidLevel(level))
                 {
                     Console.WriteLine($"ERROR: Invalid level '{level}'. Must be: far, mid, or near");
+                    return 1;
+                }
+                
+                if (!IsValidMode(mode))
+                {
+                    Console.WriteLine($"ERROR: Invalid mode '{mode}'. Must be: sequential or simultaneous");
                     return 1;
                 }
                 
@@ -58,7 +78,7 @@ namespace TactorMatching3
                 Console.WriteLine($"[TactorMatching3] Backend initialized successfully");
                 
                 // Build pattern
-                var pattern = BuildPattern(direction, level);
+                var pattern = BuildPattern(direction, level, mode, frequencyHz, customTiming);
                 Console.WriteLine($"[TactorMatching3] Playing pattern: {pattern.Name}");
                 Console.WriteLine($"  Frames: {pattern.Frames.Length}");
                 Console.WriteLine($"  Burst: {pattern.BurstMs}ms");
@@ -133,59 +153,77 @@ namespace TactorMatching3
             return cfg;
         }
         
-        private TactilePattern BuildPattern(string direction, string level)
+        private TactilePattern BuildPattern(string direction, string level, string mode, int frequencyHz, bool customTiming)
         {
-            var frames = BuildFrames(direction);
-            var (burstMs, isiMs) = GetUrgency(level);
+            var frames = BuildFrames(direction, mode);
+            int burstMs, isiMs;
+            
+            if (customTiming)
+            {
+                // Custom 107.5ms ON/OFF pattern
+                burstMs = 108; // 107.5ms rounded to nearest int
+                isiMs = 108;   // 107.5ms rounded to nearest int
+            }
+            else
+            {
+                // Use urgency-based timing
+                var timing = GetUrgency(level);
+                burstMs = timing.burstMs;
+                isiMs = timing.isiMs;
+            }
             
             return new TactilePattern
             {
-                Name = $"{direction}-{level}",
+                Name = $"{direction}-{level}-{mode}" + (frequencyHz > 0 ? $"-{frequencyHz}Hz" : "") + (customTiming ? "-custom" : ""),
                 Frames = frames,
                 BurstMs = burstMs,
                 ISIMs = isiMs,
-                Repeat = 1
+                Repeat = 1,
+                FrequencyHz = frequencyHz
             };
         }
         
-        private int[][] BuildFrames(string direction)
+        private int[][] BuildFrames(string direction, string mode)
         {
-            // Name → index mapping (same as MainWindow)
+            // Name → index mapping: Seatback (A1-A2, B1-B2, C1-C2) + Wrist (D1-D2, E1-E2, F1-F2)
             string[] namesOrder = new[]
             {
-                "A1","A2","A3","B1","B2","B3","C1","C2","C3",
-                "D1","D2","D3","E1","E2","E3"
+                "A1","A2","B1","B2","C1","C2",  // Seatback (6)
+                "D1","D2","E1","E2","F1","F2"   // Wrist (6)
             };
             
             int Id(string name) => Array.IndexOf(namesOrder, name);
             
             switch (direction.ToLower())
             {
-                case "front":
-                    // W / Up: A row -> B row -> C row (rows together; frames sequential)
-                    return new[]
-                    {
-                        new[]{ Id("A1"), Id("A2"), Id("A3") },
-                        new[]{ Id("B1"), Id("B2"), Id("B3") },
-                        new[]{ Id("C1"), Id("C2"), Id("C3") }
-                    };
-                    
-                case "rear":
-                    // S / Down: E row -> D row (rows together; frames sequential)
-                    return new[]
-                    {
-                        new[]{ Id("E1"), Id("E2"), Id("E3") },
-                        new[]{ Id("D1"), Id("D2"), Id("D3") }
-                    };
-                    
-                case "left":
-                    // A / Left: column 1 A1->B1->C1->D1->E1 (single tactor one-after-another)
-                    return new[] { "A1","B1","C1","D1","E1" }.Select(n => new[] { Id(n) }).ToArray();
-                    
-                case "right":
-                    // D / Right: column 3 A3->B3->C3->D3->E3 (single tactor one-after-another)
-                    return new[] { "A3","B3","C3","D3","E3" }.Select(n => new[] { Id(n) }).ToArray();
-                    
+                case "seatback-left":
+                    // A1, B1, C1
+                    if (mode == "simultaneous")
+                        return new[] { new[] { Id("A1"), Id("B1"), Id("C1") } };
+                    else
+                        return new[] { "A1", "B1", "C1" }.Select(n => new[] { Id(n) }).ToArray();
+                        
+                case "seatback-right":
+                    // A2, B2, C2
+                    if (mode == "simultaneous")
+                        return new[] { new[] { Id("A2"), Id("B2"), Id("C2") } };
+                    else
+                        return new[] { "A2", "B2", "C2" }.Select(n => new[] { Id(n) }).ToArray();
+                        
+                case "wrist-left":
+                    // D1, E1, F1
+                    if (mode == "simultaneous")
+                        return new[] { new[] { Id("D1"), Id("E1"), Id("F1") } };
+                    else
+                        return new[] { "D1", "E1", "F1" }.Select(n => new[] { Id(n) }).ToArray();
+                        
+                case "wrist-right":
+                    // D2, E2, F2
+                    if (mode == "simultaneous")
+                        return new[] { new[] { Id("D2"), Id("E2"), Id("F2") } };
+                    else
+                        return new[] { "D2", "E2", "F2" }.Select(n => new[] { Id(n) }).ToArray();
+                        
                 default:
                     throw new ArgumentException($"Invalid direction: {direction}");
             }
@@ -205,7 +243,7 @@ namespace TactorMatching3
         
         private bool IsValidDirection(string direction)
         {
-            var valid = new[] { "left", "right", "front", "rear" };
+            var valid = new[] { "seatback-left", "seatback-right", "wrist-left", "wrist-right" };
             return valid.Contains(direction.ToLower());
         }
         
@@ -214,6 +252,11 @@ namespace TactorMatching3
             var valid = new[] { "far", "mid", "near" };
             return valid.Contains(level.ToLower());
         }
+        
+        private bool IsValidMode(string mode)
+        {
+            var valid = new[] { "sequential", "simultaneous" };
+            return valid.Contains(mode.ToLower());
+        }
     }
 }
-

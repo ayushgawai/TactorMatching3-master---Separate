@@ -38,8 +38,11 @@ namespace TactorMatching3
         /// <summary>
         /// Run the application in headless mode based on command-line arguments.
         /// Expected arguments:
-        ///   --direction <left|right|front|rear>
-        ///   --level <far|mid|near>
+        ///   --direction <seatback-left|seatback-right|wrist-left|wrist-right> (REQUIRED)
+        ///   [--level <far|mid|near>]  (optional, default: far)
+        ///   [--mode <sequential|simultaneous>]  (optional, default: sequential)
+        ///   [--frequency <Hz>]  (optional, default: 250)
+        ///   [--urgency-timing]  (optional flag: use urgency timing instead of default 107.5ms)
         ///   [--duration <milliseconds>]  (optional, for continuous play)
         /// </summary>
         private async Task<int> RunHeadlessMode(string[] args)
@@ -49,19 +52,22 @@ namespace TactorMatching3
                 // Parse command-line arguments
                 var parsedArgs = ParseArguments(args);
                 
-                if (!parsedArgs.ContainsKey("direction") || !parsedArgs.ContainsKey("level"))
+                if (!parsedArgs.ContainsKey("direction"))
                 {
                     ShowUsage();
                     return 1;
                 }
                 
                 string direction = parsedArgs["direction"];
-                string level = parsedArgs["level"];
+                string level = parsedArgs.ContainsKey("level") ? parsedArgs["level"] : "far"; // Default: far
+                string mode = parsedArgs.ContainsKey("mode") ? parsedArgs["mode"] : "sequential"; // Default: sequential
+                int frequencyHz = parsedArgs.ContainsKey("frequency") ? int.Parse(parsedArgs["frequency"]) : 250; // Default: 250Hz
+                bool customTiming = parsedArgs.ContainsKey("urgency-timing") ? false : true; // Default: custom-timing (107.5ms), unless urgency-timing specified
                 int duration = parsedArgs.ContainsKey("duration") ? int.Parse(parsedArgs["duration"]) : 0;
                 
                 // Run headless
                 var runner = new HeadlessRunner();
-                int exitCode = await runner.RunAsync(direction, level, duration);
+                int exitCode = await runner.RunAsync(direction, level, duration, mode, frequencyHz, customTiming);
                 return exitCode;
             }
             catch (Exception ex)
@@ -105,22 +111,35 @@ namespace TactorMatching3
             Console.WriteLine("  TactorMatching3.exe");
             Console.WriteLine();
             Console.WriteLine("Run in headless mode (automated):");
-            Console.WriteLine("  TactorMatching3.exe --direction <dir> --level <lvl> [--duration <ms>]");
+            Console.WriteLine("  TactorMatching3.exe --direction <dir> [--level <lvl>] [--mode <mode>] [--frequency <Hz>] [--urgency-timing] [--duration <ms>]");
             Console.WriteLine();
-            Console.WriteLine("Arguments:");
+            Console.WriteLine("Required Arguments:");
             Console.WriteLine("  --direction   Direction of tactile feedback");
-            Console.WriteLine("                Values: left, right, front, rear");
+            Console.WriteLine("                Values: seatback-left, seatback-right, wrist-left, wrist-right");
             Console.WriteLine();
-            Console.WriteLine("  --level       Urgency level");
+            Console.WriteLine("Optional Arguments:");
+            Console.WriteLine("  --level       Urgency level (default: far)");
             Console.WriteLine("                Values: far, mid, near");
             Console.WriteLine();
-            Console.WriteLine("  --duration    (Optional) Duration to play pattern in milliseconds");
+            Console.WriteLine("  --mode        Pattern mode (default: sequential)");
+            Console.WriteLine("                Values: sequential, simultaneous");
+            Console.WriteLine();
+            Console.WriteLine("  --frequency   Frequency in Hz (default: 250)");
+            Console.WriteLine("                Example: 250 for 250Hz");
+            Console.WriteLine();
+            Console.WriteLine("  --urgency-timing Use urgency-based timing instead of 107.5ms");
+            Console.WriteLine("                Default: 107.5ms ON/OFF pattern");
+            Console.WriteLine("                If specified: Uses urgency timing (far/mid/near)");
+            Console.WriteLine();
+            Console.WriteLine("  --duration    Duration to play pattern in milliseconds");
             Console.WriteLine("                If not specified, plays pattern once and exits");
             Console.WriteLine();
             Console.WriteLine("Examples:");
-            Console.WriteLine("  TactorMatching3.exe --direction left --level near");
-            Console.WriteLine("  TactorMatching3.exe --direction front --level mid");
-            Console.WriteLine("  TactorMatching3.exe --direction rear --level far --duration 5000");
+            Console.WriteLine("  TactorMatching3.exe --direction seatback-left");
+            Console.WriteLine("  TactorMatching3.exe --direction wrist-right --mode simultaneous");
+            Console.WriteLine("  TactorMatching3.exe --direction seatback-left --level near --mode simultaneous");
+            Console.WriteLine("  TactorMatching3.exe --direction wrist-right --urgency-timing --level mid");
+            Console.WriteLine("  TactorMatching3.exe --direction seatback-left --duration 5000");
             Console.WriteLine();
         }
     }

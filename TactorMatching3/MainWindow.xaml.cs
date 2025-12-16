@@ -26,8 +26,9 @@ namespace TactorMatching3
         private Brush _currentOnBrush;
 
         // Scenario/RT state
-        private string _currentDirection = "front";
+        private string _currentDirection = "seatback-left";
         private string _currentLevel = "far"; // far | mid | near
+        private string _currentMode = "simultaneous"; // sequential | simultaneous
         private string _expectedResponseKey = "Add"; // Numpad '+' by default
         private readonly Stopwatch _sw = new Stopwatch(); // ← 不用 target-typed new()
         private bool _awaitingResponse = false;
@@ -38,11 +39,11 @@ namespace TactorMatching3
         private int _pendingPressCount;
         private CancellationTokenSource _pendingCts;
 
-        // Name → index mapping (A1..C3, D1..E3) — F row removed
+        // Name → index mapping: Seatback (A1-A2, B1-B2, C1-C2) + Wrist (D1-D2, E1-E2, F1-F2)
         private string[] _namesOrder = new[]
         {
-            "A1","A2","A3","B1","B2","B3","C1","C2","C3",
-            "D1","D2","D3","E1","E2","E3"
+            "A1","A2","B1","B2","C1","C2",  // Seatback (6)
+            "D1","D2","E1","E2","F1","F2"   // Wrist (6)
         };
 
         // CSV logger
@@ -65,13 +66,13 @@ namespace TactorMatching3
             await _backend.InitializeAsync();
             _backend.TactorVisualChanged += HandleTactorVisual;
 
-            // 3) Build 18 cells across SeatPanel (A..C) and BackPanel (D..F)
+            // 3) Build 12 cells: Seatback (A1-A2, B1-B2, C1-C2) and Wrist (D1-D2, E1-E2, F1-F2)
             _cells = new Border[_backend.TactorCount];
             for (int i = 0; i < _namesOrder.Length; i++)
             {
                 var cell = CreateCellWithLabel(_namesOrder[i], i);
                 _cells[i] = cell;
-                if (i < 9) SeatPanel.Children.Add(cell); else BackPanel.Children.Add(cell);
+                if (i < 6) SeatPanel.Children.Add(cell); else BackPanel.Children.Add(cell);
             }
 
             // 4) Init UI
@@ -138,11 +139,13 @@ namespace TactorMatching3
 
             bool shiftHeld = (Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift;
 
-            // Direction trigger via Arrow or WASD
-            if (e.Key == Key.Right || e.Key == Key.D) { if (shiftHeld) { _ = SpawnContinuousAsync("right", _currentLevel); } else { RegisterPress("right"); } return; }
-            if (e.Key == Key.Left || e.Key == Key.A) { if (shiftHeld) { _ = SpawnContinuousAsync("left", _currentLevel); } else { RegisterPress("left"); } return; }
-            if (e.Key == Key.Up || e.Key == Key.W) { if (shiftHeld) { _ = SpawnContinuousAsync("front", _currentLevel); } else { RegisterPress("front"); } return; }
-            if (e.Key == Key.Down || e.Key == Key.S) { if (shiftHeld) { _ = SpawnContinuousAsync("rear", _currentLevel); } else { RegisterPress("rear"); } return; }
+            // Direction trigger: Seatback and Wrist patterns
+            // Left/Right arrows: Seatback left/right
+            // A/D keys: Wrist left/right
+            if (e.Key == Key.W) { if (shiftHeld) { _ = SpawnContinuousAsync("seatback-right", _currentLevel, _currentMode); } else { RegisterPress("seatback-right"); } return; }
+            if (e.Key == Key.Q) { if (shiftHeld) { _ = SpawnContinuousAsync("seatback-left", _currentLevel, _currentMode); } else { RegisterPress("seatback-left"); } return; }
+            if (e.Key == Key.S) { if (shiftHeld) { _ = SpawnContinuousAsync("wrist-right", _currentLevel, _currentMode); } else { RegisterPress("wrist-right"); } return; }
+            if (e.Key == Key.A) { if (shiftHeld) { _ = SpawnContinuousAsync("wrist-left", _currentLevel, _currentMode); } else { RegisterPress("wrist-left"); } return; }
 
             // Respond (measure RT)
             if (_awaitingResponse)
@@ -170,7 +173,7 @@ namespace TactorMatching3
             }
         }
 
-        private async Task SpawnAsync(string direction, string level)
+        private async Task SpawnAsync(string direction, string level, string mode = "sequential")
         {
             // Cancel any running pattern
             _cts?.Cancel();
@@ -178,16 +181,17 @@ namespace TactorMatching3
 
             _currentDirection = direction;
             _currentLevel = level;
-            TxtScenario.Text = $"{direction} ({level})";
+            _currentMode = mode;
+            TxtScenario.Text = $"{direction} ({level}, {mode})";
             TxtLevel.Text = level;
 
             var (burst, isi, brush) = GetUrgency(level);
             _currentOnBrush = brush;
 
-            var frames = BuildFrames(direction);
+            var frames = BuildFrames(direction, mode);
             var pat = new TactilePattern
             {
-                Name = $"{direction}-{level}",
+                Name = $"{direction}-{level}-{mode}",
                 Frames = frames,
                 BurstMs = burst,
                 ISIMs = isi,
@@ -208,23 +212,24 @@ namespace TactorMatching3
             catch (TaskCanceledException) { /* stopped */ }
         }
 
-        private async Task SpawnContinuousAsync(string direction, string level)
+        private async Task SpawnContinuousAsync(string direction, string level, string mode = "sequential")
         {
             _cts?.Cancel();
             _backend.StopAll();
 
             _currentDirection = direction;
             _currentLevel = level;
-            TxtScenario.Text = $"{direction} ({level})";
+            _currentMode = mode;
+            TxtScenario.Text = $"{direction} ({level}, {mode})";
             TxtLevel.Text = level;
 
             var (burst, isi, brush) = GetUrgency(level);
             _currentOnBrush = brush;
 
-            var frames = BuildFrames(direction);
+            var frames = BuildFrames(direction, mode);
             var pat = new TactilePattern
             {
-                Name = $"{direction}-{level}-continuous",
+                Name = $"{direction}-{level}-{mode}-continuous",
                 Frames = frames,
                 BurstMs = burst,
                 ISIMs = isi,
@@ -266,7 +271,7 @@ namespace TactorMatching3
                 {
                     await Task.Delay(350, token);
                     var level = _pendingPressCount == 1 ? "far" : (_pendingPressCount == 2 ? "mid" : "near");
-                    await Dispatcher.InvokeAsync(async () => await SpawnAsync(direction, level));
+                    await Dispatcher.InvokeAsync(async () => await SpawnAsync(direction, level, _currentMode));
                 }
                 catch (TaskCanceledException) { }
             });
@@ -282,32 +287,40 @@ namespace TactorMatching3
             }
         }
 
-        private int[][] BuildFrames(string direction)
+        private int[][] BuildFrames(string direction, string mode = "sequential")
         {
             int Id(string name) => Array.IndexOf(_namesOrder, name);
+            
             switch (direction)
             {
-                case "front":
-                    // W / Up: A row -> B row -> C row (rows together; frames sequential)
-                    return new[]
-                    {
-                        new[]{ Id("A1"), Id("A2"), Id("A3") },
-                        new[]{ Id("B1"), Id("B2"), Id("B3") },
-                        new[]{ Id("C1"), Id("C2"), Id("C3") }
-                    };
-                case "rear":
-                    // S / Down: E row -> D row (rows together; frames sequential)
-                    return new[]
-                    {
-                        new[]{ Id("E1"), Id("E2"), Id("E3") },
-                        new[]{ Id("D1"), Id("D2"), Id("D3") }
-                    };
-                case "left":
-                    // A / Left: column 1 A1->B1->C1->D1->E1 (single tactor one-after-another)
-                    return new[] { "A1","B1","C1","D1","E1" }.Select(n => new[] { Id(n) }).ToArray();
-                case "right":
-                    // D / Right: column 3 A3->B3->C3->D3->E3 (single tactor one-after-another)
-                    return new[] { "A3","B3","C3","D3","E3" }.Select(n => new[] { Id(n) }).ToArray();
+                case "seatback-left":
+                    // A1, B1, C1
+                    if (mode == "simultaneous")
+                        return new[] { new[] { Id("A1"), Id("B1"), Id("C1") } };
+                    else
+                        return new[] { "A1", "B1", "C1" }.Select(n => new[] { Id(n) }).ToArray();
+                        
+                case "seatback-right":
+                    // A2, B2, C2
+                    if (mode == "simultaneous")
+                        return new[] { new[] { Id("A2"), Id("B2"), Id("C2") } };
+                    else
+                        return new[] { "A2", "B2", "C2" }.Select(n => new[] { Id(n) }).ToArray();
+                        
+                case "wrist-left":
+                    // D1, E1, F1
+                    if (mode == "simultaneous")
+                        return new[] { new[] { Id("D1"), Id("E1"), Id("F1") } };
+                    else
+                        return new[] { "D1", "E1", "F1" }.Select(n => new[] { Id(n) }).ToArray();
+                        
+                case "wrist-right":
+                    // D2, E2, F2
+                    if (mode == "simultaneous")
+                        return new[] { new[] { Id("D2"), Id("E2"), Id("F2") } };
+                    else
+                        return new[] { "D2", "E2", "F2" }.Select(n => new[] { Id(n) }).ToArray();
+                        
                 default:
                     return new int[0][];
             }

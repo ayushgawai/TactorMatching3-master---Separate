@@ -14,7 +14,7 @@ namespace TactorMatching3.Haptics
     public sealed class MockHapticsBackend : IHapticsBackend
     {
         public event Action<int, bool> TactorVisualChanged;
-        public int TactorCount => 18;
+        public int TactorCount => 12; // Seatback: A1-A2, B1-B2, C1-C2 (6) + Wrist: D1-D2, E1-E2, F1-F2 (6) = 12
 
         private SoundPlayer _player;
         private bool _hasCustomSound;

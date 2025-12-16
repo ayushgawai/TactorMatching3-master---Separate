@@ -33,13 +33,13 @@
 			</Grid.RowDefinitions>
 
 			<StackPanel Grid.Row="0">
-				<TextBlock Text="Seat" FontWeight="Bold" Margin="0,0,0,6"/>
-				<UniformGrid x:Name="SeatPanel" Columns="3" Rows="3"/>
+				<TextBlock Text="Seatback" FontWeight="Bold" Margin="0,0,0,6"/>
+				<UniformGrid x:Name="SeatPanel" Columns="2" Rows="3"/>
 			</StackPanel>
 
 			<StackPanel Grid.Row="2">
-				<TextBlock Text="Back" FontWeight="Bold" Margin="0,0,0,6"/>
-				<UniformGrid x:Name="BackPanel" Columns="3" Rows="3"/>
+				<TextBlock Text="Wrist" FontWeight="Bold" Margin="0,0,0,6"/>
+				<UniformGrid x:Name="BackPanel" Columns="2" Rows="3"/>
 			</StackPanel>
 		</Grid>
 

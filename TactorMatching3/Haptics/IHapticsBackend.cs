@@ -47,5 +47,8 @@ namespace TactorMatching3.Haptics
 
         /// <summary>How many times to repeat the whole sequence.</summary>
         public int Repeat { get; set; } = 2;
+
+        /// <summary>Frequency in Hz (0 = use hardware default). For 250Hz, set to 250.</summary>
+        public int FrequencyHz { get; set; } = 0;
     }
 }

@@ -60,7 +60,7 @@ namespace TactorMatching3.Haptics
         #endregion
 
         public event Action<int, bool> TactorVisualChanged;
-        public int TactorCount => 15; // A..C rows (9) + D..E rows (6) = 15; F row removed
+        public int TactorCount => 12; // Seatback: A1-A2, B1-B2, C1-C2 (6) + Wrist: D1-D2, E1-E2, F1-F2 (6) = 12
 
         private bool _isConnected = false;
         private int _deviceID = 0;
@@ -469,17 +469,17 @@ namespace TactorMatching3.Haptics
         }
 
         /// <summary>
-        /// Maps our 15 UI indices (A1..C3, D1..E3) to TDK's actual tactor numbers (1-based).
-        /// HARDCODED mapping 1→1 for tactors 1..15 (F row removed).
+        /// Maps our 12 UI indices (A1-A2, B1-B2, C1-C2, D1-D2, E1-E2, F1-F2) to TDK's actual tactor numbers (1-based).
+        /// HARDCODED mapping 1→1 for tactors 1..12.
         /// </summary>
         private int MapToSDKTactorNum(int ourIndex)
         {
-            // HARDCODED mapping: UI index → TDK tactor number (1..15)
-            // Order of UI indices must match MainWindow._namesOrder (A1..C3, D1..E3)
+            // HARDCODED mapping: UI index → TDK tactor number (1..12)
+            // Order of UI indices must match MainWindow._namesOrder (A1-A2, B1-B2, C1-C2, D1-D2, E1-E2, F1-F2)
             int[] hardcodedMapping = new int[]
             {
-                1,  2,  3,  4,  5,  6,  7,  8,  9,  // A1..C3 (0..8)
-                10, 11, 12, 13, 14, 15              // D1..E3 (9..14)
+                1,  2,  3,  4,  5,  6,   // A1-A2, B1-B2, C1-C2 (Seatback: 0..5)
+                7,  8,  9,  10, 11, 12  // D1-D2, E1-E2, F1-F2 (Wrist: 6..11)
             };
             
             if (ourIndex >= 0 && ourIndex < hardcodedMapping.Length)
