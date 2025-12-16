@@ -1,0 +1,47 @@
+# Build outputs
+[Tt]actorMatching3/[Bb]in/
+[Tt]actorMatching3/[Oo]bj/
+[Tt]actorMatching3/[Bb]in/
+[Tt]actorMatching3/[Oo]bj/
+
+# User-specific files
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Build results
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Bb]uild/
+[Bb]in/
+[Oo]bj/
+
+# Visual Studio cache/options
+.vs/
+*.vspscc
+*.vssscc
+
+# Deployment package (contains binaries)
+TactorMatching3_Package/
+*.zip
+
+# Log files
+*.log
+*.csv
+hmi_log.csv
+
+# NuGet packages
+packages/
+*.nupkg
+
+# Temporary files
+*.tmp
+*.temp
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
