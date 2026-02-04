@@ -64,7 +64,7 @@ namespace TactorMatching3.Haptics
 
         private bool _isConnected = false;
         private int _deviceID = 0;
-        private const int DEFAULT_GAIN = 150;
+        private const int DEFAULT_GAIN = 250;
         
         // Thread affinity: DLL requires all calls on the same thread
         private Thread _dllThread = null;
@@ -184,25 +184,10 @@ namespace TactorMatching3.Haptics
 
                     // Wait for device to fully initialize
                     Thread.Sleep(1000);
-                    
-                    // Test Pulse on this thread
-                    System.Diagnostics.Debug.WriteLine("Testing Pulse function with tactor 1 on DLL thread...");
-                    int testPulseResult = Pulse(_deviceID, 1, 100, 0);
-                    System.Diagnostics.Debug.WriteLine($"Test Pulse result: {testPulseResult} (deviceID={_deviceID}, tactor=1, duration=100ms, delay=0)");
-                    Thread.Sleep(150);
-                    
-                    int testPulseWithDelay = Pulse(_deviceID, 1, 100, 10);
-                    System.Diagnostics.Debug.WriteLine($"Test Pulse with delay result: {testPulseWithDelay}");
-                    Thread.Sleep(150);
 
                     // Set gain on this thread
                     SetGain();
                     System.Diagnostics.Debug.WriteLine("Device gain settings applied successfully");
-
-                    // Sanity check: try another test pulse AFTER SetGain
-                    System.Diagnostics.Debug.WriteLine("Testing Pulse after SetGain (tactor 1, 100ms, delay 0)...");
-                    int postGainPulse = Pulse(_deviceID, 1, 100, 0);
-                    System.Diagnostics.Debug.WriteLine($"Post-SetGain Pulse result: {postGainPulse}");
                 }
                 else
                 {
@@ -397,51 +382,61 @@ namespace TactorMatching3.Haptics
                 {
                     if (ct.IsCancellationRequested) break;
 
-                    // Turn on tactors in this frame
-                    // Queue each Pulse to the dedicated DLL thread
-                    foreach (var tactorId in frame.Distinct())
+                    // Play this frame 3 times (all tactors together each time)
+                    for (int frameRepeat = 0; frameRepeat < 3; frameRepeat++)
                     {
-                        int sdkTactorNum = MapToSDKTactorNum(tactorId);
-                        
-                        // Limit to valid tactors (1-16) - device only has 16 tactors
-                        if (sdkTactorNum < 1 || sdkTactorNum > 16)
+                        // Turn on tactors in this frame
+                        // Queue each Pulse to the dedicated DLL thread
+                        foreach (var tactorId in frame.Distinct())
                         {
-                            System.Diagnostics.Debug.WriteLine($"Skipping invalid tactor {sdkTactorNum} (must be 1-16)");
-                            TactorVisualChanged?.Invoke(tactorId, true); // Still update UI
-                            continue;
+                            int sdkTactorNum = MapToSDKTactorNum(tactorId);
+                            
+                            // Limit to valid tactors (1-16) - device only has 16 tactors
+                            if (sdkTactorNum < 1 || sdkTactorNum > 16)
+                            {
+                                System.Diagnostics.Debug.WriteLine($"Skipping invalid tactor {sdkTactorNum} (must be 1-16)");
+                                TactorVisualChanged?.Invoke(tactorId, true); // Still update UI
+                                continue;
+                            }
+                            
+                            // Queue Pulse to DLL thread (same thread that initialization used)
+                            System.Diagnostics.Debug.WriteLine($"[MAIN THREAD {Thread.CurrentThread.ManagedThreadId}] Queueing Pulse for tactor {sdkTactorNum} (duration=108ms, delay=0)");
+                            
+                            int pulseResult = await QueuePulseAsync(sdkTactorNum, 108, 0);
+                            
+                            System.Diagnostics.Debug.WriteLine($"[MAIN THREAD {Thread.CurrentThread.ManagedThreadId}] Got Pulse result: {pulseResult}");
+                            
+                            if (pulseResult < 0)
+                            {
+                                System.Diagnostics.Debug.WriteLine($"WARNING: Pulse for tactor {sdkTactorNum} returned {pulseResult}");
+                            }
+                            else
+                            {
+                                System.Diagnostics.Debug.WriteLine($"SUCCESS: Pulse for tactor {sdkTactorNum} returned {pulseResult}");
+                            }
+                            
+                            // Update UI
+                            TactorVisualChanged?.Invoke(tactorId, true);
+                            
+                            // No per-tactor delay within a frame; fire as close together as possible
                         }
-                        
-                        // Queue Pulse to DLL thread (same thread that initialization used)
-                        System.Diagnostics.Debug.WriteLine($"[MAIN THREAD {Thread.CurrentThread.ManagedThreadId}] Queueing Pulse for tactor {sdkTactorNum} (duration=100ms, delay=0)");
-                        
-                        int pulseResult = await QueuePulseAsync(sdkTactorNum, 100, 0);
-                        
-                        System.Diagnostics.Debug.WriteLine($"[MAIN THREAD {Thread.CurrentThread.ManagedThreadId}] Got Pulse result: {pulseResult}");
-                        
-                        if (pulseResult < 0)
+
+                        // Wait for burst duration
+                        await Task.Delay(pattern.BurstMs, ct);
+
+                        // Turn off tactors (UI only - Pulse already completed, but update UI)
+                        foreach (var tactorId in frame.Distinct())
                         {
-                            System.Diagnostics.Debug.WriteLine($"WARNING: Pulse for tactor {sdkTactorNum} returned {pulseResult}");
+                            TactorVisualChanged?.Invoke(tactorId, false);
                         }
-                        else
+
+                        // Wait for ISI before next repeat or next frame (108ms gap between buzzes)
+                        if (frameRepeat < 2)
                         {
-                            System.Diagnostics.Debug.WriteLine($"SUCCESS: Pulse for tactor {sdkTactorNum} returned {pulseResult}");
+                            await Task.Delay(108, ct);
                         }
-                        
-                        // Update UI
-                        TactorVisualChanged?.Invoke(tactorId, true);
-                        
-                        // No per-tactor delay within a frame; fire as close together as possible
                     }
-
-                    // Wait for burst duration
-                    await Task.Delay(pattern.BurstMs, ct);
-
-                    // Turn off tactors (UI only - Pulse already completed, but update UI)
-                    foreach (var tactorId in frame.Distinct())
-                    {
-                        TactorVisualChanged?.Invoke(tactorId, false);
-                    }
-
+                    
                     // Wait for ISI before next frame
                     await Task.Delay(pattern.ISIMs, ct);
                 }
